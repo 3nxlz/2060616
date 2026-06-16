@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>超臨場感！プロ野球速報ライブシミュレーター</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=M+PLUS+1p:wght@400;700;900&display=swap');
+        
+        .font-baseball {
+            font-family: 'M PLUS 1p', sans-serif;
+        }
+        .font-digital {
+            font-family: 'DotGothic16', monospace;
+        }
+        /* 野球盤のダイヤモンド用 */
+        .diamond-bg {
+            background-color: #1b4332;
+            position: relative;
+        }
+        .base {
+            width: 18px;
+            height: 18px;
+            background-color: #e5e7eb;
+            border: 2px solid #9ca3af;
+            transform: rotate(45deg);
+            transition: all 0.3s ease;
+        }
+        .base.active {
+            background-color: #f59e0b;
+            border-color: #d97706;
+            box-shadow: 0 0 10px #f59e0b;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 font-baseball min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-slate-800 border-b border-slate-700 shadow-md sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="bg-red-600 p-2 rounded-full text-white animate-pulse">
+                    <i data-lucide="radio" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black tracking-wider text-white flex items-center gap-2">
+                        BB-速報 LIVE <span class="bg-red-600 text-[10px] px-1.5 py-0.5 rounded text-white font-normal">シミュレータ</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">リアルタイム仮想実況・スコア速報</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <!-- 音声読み上げON/OFF -->
+                <button id="btn-voice-toggle" class="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition">
+                    <i data-lucide="volume-2" id="voice-icon" class="w-4 h-4 text-emerald-400"></i>
+                    <span id="voice-text">実況音声: ON</span>
+                </button>
+                <!-- 効果音ON/OFF -->
+                <button id="btn-sound-toggle" class="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition">
+                    <i data-lucide="music" id="sound-icon" class="w-4 h-4 text-emerald-400"></i>
+                    <span id="sound-text">効果音: ON</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-6xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- 左側：試合コントロール＆スタッツ＆実況音声制御 -->
+        <div class="space-y-6 lg:col-span-1">
+            <!-- 試合コントロール盤 -->
+            <div class="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-xl">
+                <h3 class="text-md font-bold text-slate-300 mb-4 flex items-center gap-2">
+                    <i data-lucide="cpu" class="text-emerald-400 w-5 h-5"></i> 試合操作盤
+                </h3>
+                
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <button id="btn-single-pitch" class="col-span-2 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold py-3 px-4 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-md">
+                        <i data-lucide="play-circle" class="w-5 h-5"></i>
+                        <span>1球投げる (速報を進める)</span>
+                    </button>
+                    
+                    <button id="btn-auto-play" class="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="repeat" class="w-4 h-4 text-blue-400"></i>
+                        <span id="auto-play-text">自動進行: OFF</span>
+                    </button>
+
+                    <button id="btn-reset" class="bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-900/50 font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>試合リセット</span>
+                    </button>
+                </div>
+
+                <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-700 text-xs text-slate-400 space-y-1">
+                    <p class="font-bold text-slate-300">💡 遊び方</p>
+                    <p>・「1球投げる」で1打席・1球の速報データがリアルタイム生成されます。</p>
+                    <p>・「自動進行」にすると数秒おきに自動で試合が更新され、実際の速報のように楽しめます。</p>
+                </div>
+            </div>
+
+            <!-- 現在の対戦打席カード -->
+            <div class="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-xl">
+                <h3 class="text-md font-bold text-slate-300 mb-4 flex items-center gap-2">
+                    <i data-lucide="user" class="text-blue-400 w-5 h-5"></i> 現在の対決
+                </h3>
+                <div class="space-y-4">
+                    <!-- 投手 -->
+                    <div class="bg-slate-900/80 p-3 rounded-xl flex justify-between items-center border-l-4 border-blue-500">
+                        <div>
+                            <span class="text-[10px] text-slate-400 block font-bold">投手 (P)</span>
+                            <span id="pitcher-name" class="text-sm font-bold text-white">大谷 翔平</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] text-slate-400 block">球速目安</span>
+                            <span id="pitcher-speed" class="text-xs font-digital text-blue-300">158 km/h</span>
+                        </div>
+                    </div>
+                    <!-- 打者 -->
+                    <div class="bg-slate-900/80 p-3 rounded-xl flex justify-between items-center border-l-4 border-red-500">
+                        <div>
+                            <span class="text-[10px] text-slate-400 block font-bold">打者 (H)</span>
+                            <span id="batter-name" class="text-sm font-bold text-white">鈴木 誠也</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] text-slate-400 block">今日の成績</span>
+                            <span id="batter-stat" class="text-xs text-red-300 font-semibold">3打数1安打</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- チーム構成情報 -->
+            <div class="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-xl">
+                <h3 class="text-sm font-bold text-slate-300 mb-3 flex items-center gap-2">
+                    <i data-lucide="users" class="w-4 h-4 text-amber-400"></i> チームデータ
+                </h3>
+                <div class="space-y-2 text-xs">
+                    <div class="flex justify-between py-1 border-b border-slate-700">
+                        <span class="text-slate-400">先攻: ファイターズ (F)</span>
+                        <span class="text-slate-300 font-semibold">長打力重視</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-b border-slate-700">
+                        <span class="text-slate-400">後攻: イーグルス (E)</span>
+                        <span class="text-slate-300 font-semibold">機動力重視</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 中央：メイン速報ボード（電光掲示板風＆球場ダイヤモンド） -->
+        <div class="space-y-6 lg:col-span-2">
+            
+            <!-- 電光掲示板風スコアボード -->
+            <div class="bg-slate-950 p-4 rounded-2xl border-4 border-slate-800 shadow-2xl relative overflow-hidden">
+                <div class="absolute inset-0 bg-gradient-to-b from-slate-900/40 to-slate-950/80 pointer-events-none"></div>
+                
+                <!-- イニング表示など -->
+                <div class="flex justify-between items-center mb-3 px-2 border-b border-emerald-900/60 pb-2">
+                    <div class="flex items-center gap-2 text-emerald-400 text-xs font-bold tracking-wider">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                        <span id="match-status">試合中 (速報)</span>
+                    </div>
+                    <div id="inning-display" class="bg-emerald-950/80 border border-emerald-500/30 px-3 py-1 rounded text-emerald-400 font-digital font-bold text-sm tracking-widest">
+                        1回表
+                    </div>
+                </div>
+
+                <!-- スコアグリッド -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-center text-sm font-digital text-amber-400 border-collapse">
+                        <thead>
+                            <tr class="text-[11px] text-emerald-500 uppercase tracking-wider border-b border-emerald-900/50">
+                                <th class="text-left font-sans pl-2 py-1">TEAM</th>
+                                <th class="w-7">1</th><th class="w-7">2</th><th class="w-7">3</th>
+                                <th class="w-7">4</th><th class="w-7">5</th><th class="w-7">6</th>
+                                <th class="w-7">7</th><th class="w-7">8</th><th class="w-7">9</th>
+                                <th class="w-8 text-red-500 font-sans font-bold">R</th>
+                                <th class="w-8 text-blue-400 font-sans font-bold">H</th>
+                                <th class="w-8 text-slate-500 font-sans font-bold">E</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-md md:text-lg">
+                            <tr class="border-b border-emerald-950">
+                                <td class="text-left font-sans text-xs text-white font-bold pl-2 py-1">F (先攻)</td>
+                                <td id="r1-1">-</td><td id="r1-2">-</td><td id="r1-3">-</td>
+                                <td id="r1-4">-</td><td id="r1-5">-</td><td id="r1-6">-</td>
+                                <td id="r1-7">-</td><td id="r1-8">-</td><td id="r1-9">-</td>
+                                <td id="r1-total" class="text-red-500 font-bold">0</td>
+                                <td id="r1-hits" class="text-blue-400 font-bold">0</td>
+                                <td class="text-slate-500">0</td>
+                            </tr>
+                            <tr>
+                                <td class="text-left font-sans text-xs text-white font-bold pl-2 py-1">E (後攻)</td>
+                                <td id="r2-1">-</td><td id="r2-2">-</td><td id="r2-3">-</td>
+                                <td id="r2-4">-</td><td id="r2-5">-</td><td id="r2-6">-</td>
+                                <td id="r2-7">-</td><td id="r2-8">-</td><td id="r2-9">-</td>
+                                <td id="r2-total" class="text-red-500 font-bold">0</td>
+                                <td id="r2-hits" class="text-blue-400 font-bold">0</td>
+                                <td class="text-slate-500">0</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- グラウンド・カウント盤 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                
+                <!-- 野球盤（グラウンド） -->
+                <div class="diamond-bg rounded-2xl p-6 border border-emerald-800 shadow-xl flex flex-col items-center justify-center min-h-[220px] relative overflow-hidden">
+                    <span class="absolute top-2 left-3 text-[10px] text-emerald-400/70 font-bold tracking-widest uppercase">Field Live</span>
+                    
+                    <!-- ダイヤモンド構造 -->
+                    <div class="relative w-36 h-36 mt-2">
+                        <!-- 2塁 -->
+                        <div id="base-2" class="base absolute top-0 left-1/2 -translate-x-1/2" title="2塁"></div>
+                        <!-- 3塁 -->
+                        <div id="base-3" class="base absolute top-1/2 left-0 -translate-y-1/2" title="3塁"></div>
+                        <!-- 1塁 -->
+                        <div id="base-1" class="base absolute top-1/2 right-0 -translate-y-1/2" title="1塁"></div>
+                        <!-- 本塁 -->
+                        <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-4 bg-white border border-slate-400" style="clip-path: polygon(50% 0%, 100% 50%, 100% 100%, 0% 100%, 0% 50%);" title="ホーム"></div>
+                        
+                        <!-- ピッチャーマウンド -->
+                        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-amber-800 rounded-full border border-amber-900"></div>
+                        
+                        <!-- ライン -->
+                        <svg class="absolute inset-0 w-full h-full pointer-events-none" style="transform: rotate(45deg); scale: 0.7;">
+                            <rect x="0" y="0" width="100%" height="100%" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+                        </svg>
+                    </div>
+
+                    <!-- ランナー文字情報 -->
+                    <div class="mt-4 flex gap-4 text-xs font-semibold text-slate-300">
+                        <span id="txt-base-1" class="flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full bg-slate-600" id="dot-base-1"></span>1塁: なし</span>
+                        <span id="txt-base-2" class="flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full bg-slate-600" id="dot-base-2"></span>2塁: なし</span>
+                        <span id="txt-base-3" class="flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full bg-slate-600" id="dot-base-3"></span>3塁: なし</span>
+                    </div>
+                </div>
+
+                <!-- BSOインジケーター & 球数 -->
+                <div class="bg-slate-850 p-5 rounded-2xl border border-slate-700 shadow-xl flex flex-col justify-between">
+                    <div>
+                        <span class="text-[10px] text-slate-400 font-bold tracking-wider block mb-3 uppercase">Count Indicator</span>
+                        
+                        <!-- BSOランプ -->
+                        <div class="space-y-3">
+                            <!-- B -->
+                            <div class="flex items-center gap-3">
+                                <span class="text-sm font-bold font-digital text-blue-400 w-5">B</span>
+                                <div class="flex gap-2">
+                                    <span id="ball-1" class="w-4 h-4 rounded-full bg-slate-700 border border-slate-600 transition-colors duration-200"></span>
+                                    <span id="ball-2" class="w-4 h-4 rounded-full bg-slate-700 border border-slate-600 transition-colors duration-200"></span>
+                                    <span id="ball-3" class="w-4 h-4 rounded-full bg-slate-700 border border-slate-600 transition-colors duration-200"></span>
+                                </div>
+                            </div>
+                            <!-- S -->
+                            <div class="flex items-center gap-3">
+                                <span class="text-sm font-bold font-digital text-amber-400 w-5">S</span>
+                                <div class="flex gap-2">
+                                    <span id="strike-1" class="w-4 h-4 rounded-full bg-slate-700 border border-slate-600 transition-colors duration-200"></span>
+                                    <span id="strike-2" class="w-4 h-4 rounded-full bg-slate-700 border border-slate-600 transition-colors duration-200"></span>
+                                </div>
+                            </div>
+                            <!-- O -->
+                            <div class="flex items-center gap-3">
+                                <span class="text-sm font-bold font-digital text-red-500 w-5">O</span>
+                                <div class="flex gap-2">
+                                    <span id="out-1" class="w-4 h-4 rounded-full bg-slate-700 border border-slate-600 transition-colors duration-200"></span>
+                                    <span id="out-2" class="w-4 h-4 rounded-full bg-slate-700 border border-slate-600 transition-colors duration-200"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 投球サマリー、アウトカウントテキスト -->
+                    <div class="mt-4 pt-3 border-t border-slate-700 flex justify-between items-center text-xs text-slate-300">
+                        <div>
+                            <span>現在のカウント: </span>
+                            <span id="txt-bso-summary" class="font-bold text-white">0B - 0S 0アウト</span>
+                        </div>
+                        <div>
+                            <span id="txt-total-pitches" class="bg-slate-800 px-2.5 py-1 rounded-md text-emerald-400 font-digital border border-slate-600">打席内投球数: 0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 実況ライブ速報テロップ -->
+            <div class="bg-gradient-to-r from-emerald-950 to-slate-900 border-l-4 border-emerald-500 p-5 rounded-2xl shadow-xl">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1 uppercase">
+                        <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span> 1球速報実況
+                    </span>
+                    <span id="telop-time" class="text-xs text-slate-400 font-mono">13:31</span>
+                </div>
+                <div class="min-h-[50px] flex items-center">
+                    <p id="live-telop" class="text-base md:text-lg font-bold text-slate-100 tracking-wide">
+                        試合開始前です。「1球投げる」ボタンを押して試合を始めましょう！
+                    </p>
+                </div>
+            </div>
+
+            <!-- 最新速報タイムライン -->
+            <div class="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-md font-bold text-slate-200 flex items-center gap-2">
+                        <i data-lucide="list-ordered" class="text-amber-400 w-5 h-5"></i> 1球ごとのテキスト速報履歴
+                    </h3>
+                    <button id="btn-clear-log" class="text-xs text-slate-400 hover:text-red-400 flex items-center gap-1 transition">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        <span>履歴クリア</span>
+                    </button>
+                </div>
+                <!-- ログコンテナ -->
+                <div id="log-container" class="space-y-2 max-h-60 overflow-y-auto pr-2 text-xs scrollbar-thin scrollbar-thumb-slate-700">
+                    <!-- 初期メッセージ -->
+                    <div class="bg-slate-900/50 p-3 rounded-lg text-slate-400 italic text-center">
+                        ここに一球速報のログが時系列で追加されます
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- フッター -->
+    <footer class="bg-slate-950 border-t border-slate-800 py-4 mt-8 text-center text-xs text-slate-500">
+        <div class="max-w-6xl mx-auto px-4">
+            <p>© 2026 BB-速報 LIVE. Simulated Sports Broadcasting System.</p>
+            <p class="mt-1">※本アプリの試合・選手データは仮想シミュレーターによるフィクションです。</p>
+        </div>
+    </footer>
+
+    <!-- JavaScriptロジック -->
+    <script>
+        // --- チーム＆選手データ ---
+        const TEAM_F_BATTERS = [
+            { name: "万波 中正", avg: ".265", hr: 25, currentStat: "1打数0安打" },
+            { name: "清宮 幸太郎", avg: ".248", hr: 18, currentStat: "1打数1安打" },
+            { name: "松本 剛", avg: ".289", hr: 3, currentStat: "1打数0安打" },
+            { name: "水野 達稀", avg: ".235", hr: 5, currentStat: "2打数1安打" },
+            { name: "郡司 裕也", avg: ".256", hr: 12, currentStat: "2打数0安打" },
+            { name: "田宮 裕涼", avg: ".272", hr: 6, currentStat: "1打数0安打" },
+            { name: "レイエス", avg: ".290", hr: 28, currentStat: "2打数2安打1本塁打" },
+            { name: "細川 凌平", avg: ".220", hr: 2, currentStat: "1打数0安打" },
+            { name: "五十幡 亮汰", avg: ".240", hr: 0, currentStat: "1打数0安打" }
+        ];
+
+        const TEAM_E_BATTERS = [
+            { name: "辰己 涼介", avg: ".294", hr: 7, currentStat: "1打数1安打" },
+            { name: "小深田 大翔", avg: ".252", hr: 3, currentStat: "2打数0安打" },
+            { name: "浅村 栄斗", avg: ".261", hr: 22, currentStat: "1打数0安打" },
+            { name: "フランコ", avg: ".245", hr: 15, currentStat: "2打数1安打" },
+            { name: "阿部 寿樹", avg: ".258", hr: 10, currentStat: "1打数0安打" },
+            { name: "岡島 豪郎", avg: ".266", hr: 6, currentStat: "2打数0安打" },
+            { name: "鈴木 大地", avg: ".275", hr: 4, currentStat: "1打数1安打" },
+            { name: "太田 光", avg: ".218", hr: 2, currentStat: "2打数0安打" },
+            { name: "村林 一輝", avg: ".241", hr: 4, currentStat: "1打数0安打" }
+        ];
+
+        const PITCHERS = [
+            { name: "伊藤 大海", style: "本格派右腕", speedMax: 156, currentSpeed: 150 },
+            { name: "藤井 聖", style: "安定派左腕", speedMax: 148, currentSpeed: 144 },
+            { name: "加藤 貴之", style: "技巧派左腕", speedMax: 144, currentSpeed: 140 },
+            { name: "早川 隆久", style: "本格派左腕", speedMax: 152, currentSpeed: 147 }
+        ];
+
+        // 各変化球・球種のシミュレート用
+        const PITCH_TYPES = [
+            "ストレート", "スライダー", "フォーク", "カットボール", "カーブ", "チェンジアップ", "シュート"
+        ];
+
+        // コース定義
+        const COURSES = [
+            "内角高め", "内角低め", "真ん中高め", "真ん中低め", "外角高め", "外角低め", "ど真ん中", "ボールゾーン"
+        ];
+
+        // --- ゲームステート ---
+        let gameState = {
+            inning: 1,
+            isTop: true, // true=表(Fの攻撃), false=裏(Eの攻撃)
+            scores: {
+                top: Array(9).fill(null),
+                bottom: Array(9).fill(null)
+            },
+            hits: { top: 0, bottom: 0 },
+            runs: { top: 0, bottom: 0 },
+            outs: 0,
+            strikes: 0,
+            balls: 0,
+            bases: [false, false, false], // [1塁, 2塁, 3塁]
+            currentBatterIdx: { top: 0, bottom: 0 },
+            pitchCountInAtBat: 0,
+            pitcher: PITCHERS[0],
+            batter: TEAM_F_BATTERS[0],
+            isGameOver: false
+        };
+
+        // UI設定・設定ステート
+        let voiceEnabled = true;
+        let soundEnabled = true;
+        let autoPlayInterval = null;
+        let autoPlaySpeed = 2500; // 2.5秒ごとに1球進行
+
+        // 音声合成オブジェクト
+        const synth = window.speechSynthesis;
+
+        // --- Web Audio API 効果音合成 ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            try {
+                switch(type) {
+                    case 'pitch': // 投球の「ひゅっ」という風切り音
+                        const pOsc = audioCtx.createOscillator();
+                        const pGain = audioCtx.createGain();
+                        pOsc.type = 'sine';
+                        pOsc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                        pOsc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.15);
+                        pGain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                        pGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                        pOsc.connect(pGain);
+                        pGain.connect(audioCtx.destination);
+                        pOsc.start();
+                        pOsc.stop(audioCtx.currentTime + 0.15);
+                        break;
+
+                    case 'strike': // ストライク判定（パシッ）
+                        const sOsc = audioCtx.createOscillator();
+                        const sGain = audioCtx.createGain();
+                        sOsc.type = 'triangle';
+                        sOsc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                        sOsc.frequency.setValueAtTime(120, audioCtx.currentTime + 0.08);
+                        sGain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                        sGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                        sOsc.connect(sGain);
+                        sGain.connect(audioCtx.destination);
+                        sOsc.start();
+                        sOsc.stop(audioCtx.currentTime + 0.1);
+                        break;
+
+                    case 'hit': // 快音（カキーン！）
+                        const hOsc = audioCtx.createOscillator();
+                        const hOsc2 = audioCtx.createOscillator();
+                        const hGain = audioCtx.createGain();
+                        
+                        hOsc.type = 'sine';
+                        hOsc.frequency.setValueAtTime(1000, audioCtx.currentTime);
+                        hOsc.frequency.exponentialRampToValueAtTime(1800, audioCtx.currentTime + 0.05);
+                        hOsc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.4);
+
+                        hOsc2.type = 'triangle';
+                        hOsc2.frequency.setValueAtTime(950, audioCtx.currentTime);
+                        hOsc2.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.3);
+
+                        hGain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                        hGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+
+                        hOsc.connect(hGain);
+                        hOsc2.connect(hGain);
+                        hGain.connect(audioCtx.destination);
+
+                        hOsc.start();
+                        hOsc2.start();
+                        hOsc.stop(audioCtx.currentTime + 0.5);
+                        hOsc2.stop(audioCtx.currentTime + 0.5);
+                        break;
+
+                    case 'out': // アウト（ブー）
+                        const oOsc = audioCtx.createOscillator();
+                        const oGain = audioCtx.createGain();
+                        oOsc.type = 'sawtooth';
+                        oOsc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                        oOsc.frequency.linearRampToValueAtTime(100, audioCtx.currentTime + 0.3);
+                        oGain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                        oGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                        oOsc.connect(oGain);
+                        oGain.connect(audioCtx.destination);
+                        oOsc.start();
+                        oOsc.stop(audioCtx.currentTime + 0.3);
+                        break;
+
+                    case 'applause': // 歓声・拍手（ノイズベース）
+                        const bufferSize = audioCtx.sampleRate * 1.5; // 1.5秒のノイズ
+                        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                        const data = buffer.getChannelData(0);
+                        for (let i = 0; i < bufferSize; i++) {
+                            data[i] = Math.random() * 2 - 1;
+                        }
+                        const noise = audioCtx.createBufferSource();
+                        noise.buffer = buffer;
+
+                        const filter = audioCtx.createBiquadFilter();
+                        filter.type = 'bandpass';
+                        filter.frequency.value = 1000;
+                        filter.Q.value = 1.0;
+
+                        const aGain = audioCtx.createGain();
+                        aGain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                        aGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.5);
+
+                        noise.connect(filter);
+                        filter.connect(aGain);
+                        aGain.connect(audioCtx.destination);
+
+                        noise.start();
+                        noise.stop(audioCtx.currentTime + 1.5);
+                        break;
+                }
+            } catch (e) {
+                console.warn("Audio Context Error: ", e);
+            }
+        }
+
+        // --- 音声実況 (Web Speech API) ---
+        function speakLive(text) {
+            if (!voiceEnabled || !synth) return;
+            // 以前の読み上げをクリア
+            synth.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'ja-JP';
+            utterance.rate = 1.2; // 少し早口で実況らしく
+            utterance.pitch = 1.1; // 少しテンション高め
+            
+            // 利用可能な日本語の音声を探す
+            const voices = synth.getVoices();
+            const jaVoice = voices.find(v => v.lang.includes('ja'));
+            if (jaVoice) {
+                utterance.voice = jaVoice;
+            }
+            synth.speak(utterance);
+        }
+
+        // --- 画面要素の取得 ---
+        const btnSinglePitch = document.getElementById('btn-single-pitch');
+        const btnAutoPlay = document.getElementById('btn-auto-play');
+        const btnReset = document.getElementById('btn-reset');
+        const btnVoiceToggle = document.getElementById('btn-voice-toggle');
+        const btnSoundToggle = document.getElementById('btn-sound-toggle');
+        const btnClearLog = document.getElementById('btn-clear-log');
+        
+        const logContainer = document.getElementById('log-container');
+        const liveTelop = document.getElementById('live-telop');
+        const telopTime = document.getElementById('telop-time');
+        
+        const inningDisplay = document.getElementById('inning-display');
+        const matchStatus = document.getElementById('match-status');
+        
+        const pitcherName = document.getElementById('pitcher-name');
+        const pitcherSpeed = document.getElementById('pitcher-speed');
+        const batterName = document.getElementById('batter-name');
+        const batterStat = document.getElementById('batter-stat');
+        
+        const txtBase1 = document.getElementById('txt-base-1');
+        const txtBase2 = document.getElementById('txt-base-2');
+        const txtBase3 = document.getElementById('txt-base-3');
+        const dotBase1 = document.getElementById('dot-base-1');
+        const dotBase2 = document.getElementById('dot-base-2');
+        const dotBase3 = document.getElementById('dot-base-3');
+
+        // --- 初期設定 ---
+        function initGame() {
+            gameState = {
+                inning: 1,
+                isTop: true,
+                scores: {
+                    top: [0, null, null, null, null, null, null, null, null],
+                    bottom: [null, null, null, null, null, null, null, null, null]
+                },
+                hits: { top: 0, bottom: 0 },
+                runs: { top: 0, bottom: 0 },
+                outs: 0,
+                strikes: 0,
+                balls: 0,
+                bases: [false, false, false],
+                currentBatterIdx: { top: 0, bottom: 0 },
+                pitchCountInAtBat: 0,
+                pitcher: PITCHERS[0],
+                batter: TEAM_F_BATTERS[0],
+                isGameOver: false
+            };
+            
+            // イニシャル時の選手セット
+            updateBatterPitcher();
+            renderScoreboard();
+            renderBasesAndCounts();
+            
+            logContainer.innerHTML = `
+                <div class="bg-slate-900/50 p-3 rounded-lg text-emerald-400 font-bold border border-emerald-950 text-center animate-pulse">
+                    ⚾ プレイボール！速報システムが起動しました。
+                </div>
+            `;
+            liveTelop.innerText = "プレイボール！ 第1打席の速報を開始します。";
+            
+            if (autoPlayInterval) {
+                clearInterval(autoPlayInterval);
+                autoPlayInterval = null;
+                updateAutoPlayButtonUI();
+            }
+        }
+
+        // 投手・打者を最新の打順・攻守からセット
+        function updateBatterPitcher() {
+            if (gameState.isTop) {
+                // 先攻(F)の攻撃 = 投手はE側、打者はF側
+                gameState.pitcher = PITCHERS[1]; // 藤井
+                const bIdx = gameState.currentBatterIdx.top;
+                gameState.batter = TEAM_F_BATTERS[bIdx];
+            } else {
+                // 後攻(E)の攻撃 = 投手はF側、打者はE側
+                gameState.pitcher = PITCHERS[0]; // 伊藤
+                const bIdx = gameState.currentBatterIdx.bottom;
+                gameState.batter = TEAM_E_BATTERS[bIdx];
+            }
+
+            // UI反映
+            pitcherName.innerText = gameState.pitcher.name;
+            pitcherSpeed.innerText = `${gameState.pitcher.currentSpeed} km/h (${gameState.pitcher.style})`;
+            batterName.innerText = gameState.batter.name;
+            batterStat.innerText = `${gameState.batter.avg}  本塁打:${gameState.batter.hr} (${gameState.batter.currentStat})`;
+        }
+
+        // --- イニングチェンジ処理 ---
+        function changeHalfInning() {
+            // カウントリセット
+            gameState.strikes = 0;
+            gameState.balls = 0;
+            gameState.outs = 0;
+            gameState.bases = [false, false, false];
+            gameState.pitchCountInAtBat = 0;
+
+            if (gameState.isTop) {
+                // 表から裏へ
+                gameState.isTop = false;
+                if (gameState.scores.bottom[gameState.inning - 1] === null) {
+                    gameState.scores.bottom[gameState.inning - 1] = 0;
+                }
+                addLogHTML("チェンジ", "イニング終了。攻撃交代、裏の回に入ります。", "bg-amber-950/40 text-amber-300 border border-amber-900/40");
+                speakLive(`${gameState.inning}回表終了。攻守交替です。`);
+            } else {
+                // 裏から次の回の表へ
+                gameState.isTop = true;
+                gameState.inning += 1;
+                
+                if (gameState.inning > 9) {
+                    endGame();
+                    return;
+                }
+                
+                gameState.scores.top[gameState.inning - 1] = 0;
+                addLogHTML("チェンジ", `イニング終了。${gameState.inning}回表に入ります。`, "bg-amber-950/40 text-amber-300 border border-amber-900/40");
+                speakLive(`${gameState.inning - 1}回裏終了。${gameState.inning}回表に入ります。`);
+            }
+            
+            playSound('applause');
+            updateBatterPitcher();
+            renderScoreboard();
+            renderBasesAndCounts();
+        }
+
+        // 試合終了
+        function endGame() {
+            gameState.isGameOver = true;
+            if (autoPlayInterval) {
+                clearInterval(autoPlayInterval);
+                autoPlayInterval = null;
+                updateAutoPlayButtonUI();
+            }
+
+            const r1 = gameState.runs.top;
+            const r2 = gameState.runs.bottom;
+            let resultText = "";
+            if (r1 > r2) {
+                resultText = `ファイターズが ${r1} 対 ${r2} で勝利しました！`;
+            } else if (r2 > r1) {
+                resultText = `イーグルスが ${r2} 対 ${r1} で勝利しました！`;
+            } else {
+                resultText = `両者譲らず ${r1} 対 ${r2} の引き分けとなりました。`;
+            }
+
+            liveTelop.innerText = `試合終了！【スコア】F ${r1} - ${r2} E。${resultText}`;
+            speakLive(`ゲームセット！ 試合終了です。 ${resultText}`);
+            
+            addLogHTML("ゲームセット", `【試合終了】 F ${r1} - ${r2} E。ご観戦ありがとうございました！`, "bg-red-900 text-white border-red-700");
+            playSound('applause');
+            
+            matchStatus.innerText = "試合終了 (Game Set)";
+            matchStatus.classList.remove("text-emerald-400");
+            matchStatus.classList.add("text-rose-500");
+        }
+
+        // --- スコアボードのレンダリング ---
+        function renderScoreboard() {
+            // イニング表示
+            inningDisplay.innerText = `${gameState.inning}回${gameState.isTop ? '表' : '裏'}`;
+
+            // 各セルの表示更新
+            for (let i = 1; i <= 9; i++) {
+                const cellTop = document.getElementById(`r1-${i}`);
+                const cellBottom = document.getElementById(`r2-${i}`);
+                
+                const valTop = gameState.scores.top[i - 1];
+                const valBottom = gameState.scores.bottom[i - 1];
+                
+                cellTop.innerText = valTop !== null ? valTop : "-";
+                cellBottom.innerText = valBottom !== null ? valBottom : "-";
+            }
+
+            // 合計
+            document.getElementById('r1-total').innerText = gameState.runs.top;
+            document.getElementById('r2-total').innerText = gameState.runs.bottom;
+            
+            document.getElementById('r1-hits').innerText = gameState.hits.top;
+            document.getElementById('r2-hits').innerText = gameState.hits.bottom;
+        }
+
+        // --- カウント＆ダイヤモンドのレンダリング ---
+        function renderBasesAndCounts() {
+            // BSOインジケーターランプ
+            // ボール
+            for (let i = 1; i <= 3; i++) {
+                const bLamp = document.getElementById(`ball-${i}`);
+                if (gameState.balls >= i) {
+                    bLamp.className = "w-4 h-4 rounded-full bg-blue-500 border border-blue-400 shadow-[0_0_6px_#3b82f6]";
+                } else {
+                    bLamp.className = "w-4 h-4 rounded-full bg-slate-800 border border-slate-700";
+                }
+            }
+            // ストライク
+            for (let i = 1; i <= 2; i++) {
+                const sLamp = document.getElementById(`strike-${i}`);
+                if (gameState.strikes >= i) {
+                    sLamp.className = "w-4 h-4 rounded-full bg-amber-500 border border-amber-400 shadow-[0_0_6px_#f59e0b]";
+                } else {
+                    sLamp.className = "w-4 h-4 rounded-full bg-slate-800 border border-slate-700";
+                }
+            }
+            // アウト
+            for (let i = 1; i <= 2; i++) {
+                const oLamp = document.getElementById(`out-${i}`);
+                if (gameState.outs >= i) {
+                    oLamp.className = "w-4 h-4 rounded-full bg-red-600 border border-red-500 shadow-[0_0_6px_#dc2626]";
+                } else {
+                    oLamp.className = "w-4 h-4 rounded-full bg-slate-800 border border-slate-700";
+                }
+            }
+
+            // サマリーテキスト
+            document.getElementById('txt-bso-summary').innerText = `${gameState.balls}B - ${gameState.strikes}S / ${gameState.outs}アウト`;
+            document.getElementById('txt-total-pitches').innerText = `打席内投球数: ${gameState.pitchCountInAtBat}`;
+
+            // ベース（ダイヤモンド）表示
+            const base1 = document.getElementById('base-1');
+            const base2 = document.getElementById('base-2');
+            const base3 = document.getElementById('base-3');
+
+            if (gameState.bases[0]) {
+                base1.classList.add('active');
+                txtBase1.innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_4px_#f59e0b]"></span>1塁: 走者あり`;
+            } else {
+                base1.classList.remove('active');
+                txtBase1.innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-slate-600"></span>1塁: なし`;
+            }
+
+            if (gameState.bases[1]) {
+                base2.classList.add('active');
+                txtBase2.innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_4px_#f59e0b]"></span>2塁: 走者あり`;
+            } else {
+                base2.classList.remove('active');
+                txtBase2.innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-slate-600"></span>2塁: なし`;
+            }
+
+            if (gameState.bases[2]) {
+                base3.classList.add('active');
+                txtBase3.innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_4px_#f59e0b]"></span>3塁: 走者あり`;
+            } else {
+                base3.classList.remove('active');
+                txtBase3.innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-slate-600"></span>3塁: なし`;
+            }
+        }
+
+        // --- テキスト履歴の追加 ---
+        function addLogHTML(tag, message, colorClasses = "bg-slate-900/80 border-slate-700 text-slate-300") {
+            const timeStr = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            
+            const item = document.createElement('div');
+            item.className = `p-3 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-2 shadow-sm ${colorClasses}`;
+            
+            item.innerHTML = `
+                <div class="flex items-start md:items-center gap-2">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-800 text-slate-200 border border-slate-700">
+                        ${tag}
+                    </span>
+                    <span class="font-semibold leading-relaxed">${message}</span>
+                </div>
+                <span class="text-[10px] text-slate-500 font-mono text-right whitespace-nowrap">${timeStr}</span>
+            `;
+            
+            // 初期のダミーメッセージを削除
+            if (logContainer.querySelector('div.italic')) {
+                logContainer.innerHTML = '';
+            }
+
+            logContainer.insertBefore(item, logContainer.firstChild);
+        }
+
+        // --- ランナー進塁アルゴリズム ---
+        // hitType: 1=シングル, 2=ツーベース, 3=スリーベース, 4=ホームラン
+        function advanceRunners(hitType) {
+            let runsScored = 0;
+            const scoringDetails = [];
+
+            if (hitType === 4) {
+                // ホームラン: 全員生還
+                let count = 0;
+                for (let i = 0; i < 3; i++) {
+                    if (gameState.bases[i]) {
+                        count++;
+                        gameState.bases[i] = false;
+                    }
+                }
+                runsScored = count + 1; // ランナー全員 + バッター
+                scoringDetails.push(`バックスクリーンへ叩き込んだ！ランナー${count}人と共に全員生還！`);
+            } else if (hitType === 3) {
+                // 3塁打: 全員生還、打者は3塁へ
+                let count = 0;
+                for (let i = 0; i < 3; i++) {
+                    if (gameState.bases[i]) {
+                        count++;
+                        gameState.bases[i] = false;
+                    }
+                }
+                runsScored = count;
+                gameState.bases[2] = true; // 打者は3塁へ
+                if (count > 0) scoringDetails.push(`走者一掃！ランナー${count}人が生還。`);
+            } else if (hitType === 2) {
+                // 2塁打: 2塁・3塁ランナーは確実に生還。1塁ランナーは70%で生還、30%で3塁ストップ。打者は2塁。
+                let count = 0;
+                if (gameState.bases[2]) { // 3塁
+                    count++;
+                    gameState.bases[2] = false;
+                }
+                if (gameState.bases[1]) { // 2塁
+                    count++;
+                    gameState.bases[1] = false;
+                }
+                if (gameState.bases[0]) { // 1塁
+                    if (Math.random() < 0.7) {
+                        count++;
+                        gameState.bases[0] = false;
+                        scoringDetails.push("一塁ランナーも俊足を飛ばして一気にホームイン！");
+                    } else {
+                        gameState.bases[0] = false;
+                        gameState.bases[2] = true; // 3塁へ
+                        scoringDetails.push("一塁ランナーは三塁でストップ。");
+                    }
+                }
+                runsScored = count;
+                gameState.bases[1] = true; // 打者は2塁へ
+                if (count > 0) scoringDetails.push(`二塁打！ランナー${count}人が生還。`);
+            } else if (hitType === 1) {
+                // 単打(シングル): 3塁ランナーは生還。2塁ランナーは80%で生還、20%で3塁ストップ。1塁ランナーは2塁へ。
+                let count = 0;
+                if (gameState.bases[2]) { // 3塁
+                    count++;
+                    gameState.bases[2] = false;
+                }
+                if (gameState.bases[1]) { // 2塁
+                    if (Math.random() < 0.8) {
+                        count++;
+                        gameState.bases[1] = false;
+                        scoringDetails.push("二塁走者、快速を飛ばし本塁セーフ！");
+                    } else {
+                        gameState.bases[1] = false;
+                        gameState.bases[2] = true; // 3塁ストップ
+                    }
+                }
+                // 1塁走者は確実に2塁へ
+                if (gameState.bases[0]) {
+                    gameState.bases[1] = true;
+                    gameState.bases[0] = false;
+                }
+                runsScored = count;
+                gameState.bases[0] = true; // 打者は1塁へ
+                if (count > 0) scoringDetails.push(`タイムリー安打！${count}点入りました！`);
+            }
+
+            // 得点を反映
+            if (runsScored > 0) {
+                if (gameState.isTop) {
+                    gameState.runs.top += runsScored;
+                    gameState.scores.top[gameState.inning - 1] += runsScored;
+                } else {
+                    gameState.runs.bottom += runsScored;
+                    gameState.scores.bottom[gameState.inning - 1] += runsScored;
+                }
+                playSound('applause');
+            }
+
+            return { runsScored, details: scoringDetails.join(" ") };
+        }
+
+        // フォアボール時のランナー押し出しロジック
+        function advanceRunnersByWalk() {
+            let runsScored = 0;
+            let detail = "";
+
+            if (!gameState.bases[0]) {
+                // 1塁空き -> 1塁へ
+                gameState.bases[0] = true;
+                detail = "ランナー一塁。";
+            } else if (!gameState.bases[1]) {
+                // 1,2塁 -> 1,2塁へ
+                gameState.bases[1] = true;
+                detail = "ランナー一・二塁。";
+            } else if (!gameState.bases[2]) {
+                // 1,2,3塁空き -> 満塁
+                gameState.bases[2] = true;
+                detail = "ランナー満塁。";
+            } else {
+                // 満塁 -> 押し出し
+                runsScored = 1;
+                if (gameState.isTop) {
+                    gameState.runs.top += 1;
+                    gameState.scores.top[gameState.inning - 1] += 1;
+                } else {
+                    gameState.runs.bottom += 1;
+                    gameState.scores.bottom[gameState.inning - 1] += 1;
+                }
+                detail = "満塁押し出しフォアボール！1点追加！";
+                playSound('applause');
+            }
+
+            return { runsScored, detail };
+        }
+
+        // --- 1球投げるメインシミュレート ---
+        function simulatePitch() {
+            if (gameState.isGameOver) {
+                speakLive("試合はすでに終了しています。");
+                return;
+            }
+
+            // Web Audio APIのコンテキスト有効化(初回タップ対策)
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            gameState.pitchCountInAtBat++;
+            
+            // 投球を投げる音
+            playSound('pitch');
+
+            // 1. 投球パラメータ生成
+            const pitchType = PITCH_TYPES[Math.floor(Math.random() * PITCH_TYPES.length)];
+            const course = COURSES[Math.floor(Math.random() * COURSES.length)];
+            const speed = Math.floor(gameState.pitcher.speedMax - Math.random() * 12);
+            
+            // 2. 確率で投球の結果を分岐
+            // 投球結果の基礎確率 (ボールゾーンか、ストライクゾーンかで振る舞いを変える)
+            let result = ""; // "STRIKE", "BALL", "FOUL", "HIT", "OUT"
+            let logTag = "投球";
+            let telop = "";
+            let speech = "";
+            let logColor = "bg-slate-900 border-slate-800 text-slate-300";
+
+            if (course === "ボールゾーン") {
+                // ボール球。打者が振るか振らないか
+                const swingChance = gameState.batter.hr > 15 ? 0.35 : 0.20; // 長距離打者ほどボールを振りやすい
+                if (Math.random() < swingChance) {
+                    // 振ってしまった
+                    if (Math.random() < 0.6) {
+                        result = "STRIKE"; // 空振り
+                    } else {
+                        result = Math.random() < 0.3 ? "FOUL" : "OUT"; // 引っ掛けて凡打かファウル
+                    }
+                } else {
+                    result = "BALL"; // 見送りボール
+                }
+            } else {
+                // ストライクゾーン。
+                const swingChance = 0.75; // ストライクゾーンは基本振る
+                if (Math.random() < swingChance) {
+                    // ヒット、ファウル、アウト、空振りの分岐
+                    const rand = Math.random();
+                    if (rand < 0.25) {
+                        result = "HIT"; // 快音
+                    } else if (rand < 0.55) {
+                        result = "OUT"; // 打球アウト
+                    } else if (rand < 0.85) {
+                        result = "FOUL"; // ファウル
+                    } else {
+                        result = "STRIKE"; // 空振りストライク
+                    }
+                } else {
+                    // 見送り
+                    result = "STRIKE"; // 見送りストライク
+                }
+            }
+
+            // 3. カウント計算と実況の組み立て
+            if (result === "STRIKE") {
+                gameState.strikes++;
+                playSound('strike');
+                telop = `ピッチャー投げました！${speed}km/h ${course}の${pitchType}、空振り！ストライク！`;
+                speech = `${pitchType}、空振りストライク！`;
+
+                // 3ストライクで三振アウト
+                if (gameState.strikes >= 3) {
+                    gameState.outs++;
+                    telop = `${gameState.pitcher.name}、${course}へのスバ抜けた${pitchType}で空振り三振に切って取りました！`;
+                    speech = `空振り三振！バッターアウト！`;
+                    logTag = "三振";
+                    logColor = "bg-red-950/20 text-red-400 border-red-900/30";
+                    playSound('out');
+                    
+                    // 次のバッターへ
+                    nextBatter();
+                }
+            } 
+            else if (result === "BALL") {
+                gameState.balls++;
+                telop = `ピッチャー投げました。${speed}km/h ${course}、外れてボール！`;
+                speech = `${pitchType}外れてボール。`;
+
+                // 4ボールでフォアボール
+                if (gameState.balls >= 4) {
+                    logTag = "四球";
+                    logColor = "bg-green-950/20 text-green-400 border-green-900/30";
+                    const walkRes = advanceRunnersByWalk();
+                    telop = `フォアボール！ ${gameState.batter.name}選手、じっくり見て歩きます。${walkRes.detail}`;
+                    speech = `フォアボール。ランナーがそれぞれ進塁します。`;
+                    
+                    nextBatter();
+                }
+            } 
+            else if (result === "FOUL") {
+                if (gameState.strikes < 2) {
+                    gameState.strikes++;
+                }
+                telop = `カツッ！ ${speed}km/h ${pitchType}を引っ掛けた、ファウルグラウンドに切れていきます。`;
+                speech = "打ちました、ファウルボールです。";
+            } 
+            else if (result === "HIT") {
+                playSound('hit');
+                logTag = "安打";
+                logColor = "bg-blue-950/40 text-blue-300 border-blue-900/30";
+                
+                // ヒットの種類を決定
+                // 長打力ベース
+                const hrPower = gameState.batter.hr;
+                const rand = Math.random();
+                let hitType = 1; // 1=単打, 2=二塁打, 3=三塁打, 4=本塁打
+                let hitText = "ヒット";
+
+                if (rand < 0.05 + (hrPower * 0.005)) {
+                    hitType = 4;
+                    hitText = "特大のホームラン";
+                } else if (rand < 0.18 + (hrPower * 0.002)) {
+                    hitType = 2;
+                    hitText = "痛烈なツーベースヒット";
+                } else if (rand < 0.22) {
+                    hitType = 3;
+                    hitText = "右中間を破るスリーベース";
+                } else {
+                    hitType = 1;
+                    hitText = "鋭いあたりのクリーンヒット";
+                }
+
+                // 安打数インクリメント
+                if (gameState.isTop) {
+                    gameState.hits.top++;
+                } else {
+                    gameState.hits.bottom++;
+                }
+
+                // ランナー進塁
+                const runRes = advanceRunners(hitType);
+                telop = `${gameState.batter.name}、捉えた！ ${speed}km/hの球をジャストミート！ ${hitText}！ ${runRes.details}`;
+                speech = `打った！鋭い打球は${hitText}になりました！${runRes.runsScored > 0 ? 'ランナーが生還、得点が入ります！' : ''}`;
+
+                nextBatter();
+            } 
+            else if (result === "OUT") {
+                // 打球凡退アウト
+                gameState.outs++;
+                playSound('out');
+                logTag = "凡打";
+                logColor = "bg-red-950/10 text-slate-400 border-red-900/20";
+
+                const outTypes = ["内野ゴロ", "内野フライ", "外野フライ", "ライナー捕球", "ピッチャーゴロ"];
+                const outType = outTypes[Math.floor(Math.random() * outTypes.length)];
+
+                telop = `打った！しかし鈍い音。${speed}km/hの${pitchType}をとらえきれず、${outType}となりました。`;
+                speech = `打ちました、${outType}でアウトです。`;
+
+                // チェンジかどうかのチェック
+                if (gameState.outs >= 3) {
+                    telop += " これで3アウトチェンジです！";
+                    speech += "スリーアウトチェンジです。";
+                }
+
+                nextBatter(false); // 次のバッター（アウトになったのでそのまま次へ）
+            }
+
+            // 更新されたカウント・ビジュアルを表示
+            renderBasesAndCounts();
+            renderScoreboard();
+            
+            // 実況＆ログに記録
+            liveTelop.innerText = telop;
+            
+            // タイムスタンプ更新
+            telopTime.innerText = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+            
+            addLogHTML(logTag, `対決: [P]${gameState.pitcher.name} vs [H]${gameState.batter.name} → ${telop}`, logColor);
+            
+            speakLive(speech);
+
+            // スリーアウトになった場合、打席完了後にイニング交代
+            if (gameState.outs >= 3) {
+                setTimeout(() => {
+                    changeHalfInning();
+                }, 1500);
+            }
+        }
+
+        // 打者が一巡するか、打席が完了して次の打者へ切り替え
+        function nextBatter(resetCounts = true) {
+            if (resetCounts) {
+                gameState.strikes = 0;
+                gameState.balls = 0;
+                gameState.pitchCountInAtBat = 0;
+            }
+
+            if (gameState.isTop) {
+                gameState.currentBatterIdx.top = (gameState.currentBatterIdx.top + 1) % TEAM_F_BATTERS.length;
+            } else {
+                gameState.currentBatterIdx.bottom = (gameState.currentBatterIdx.bottom + 1) % TEAM_E_BATTERS.length;
+            }
+
+            // 表示更新
+            setTimeout(() => {
+                updateBatterPitcher();
+            }, 800);
+        }
+
+        // --- 自動進行の開始・停止 ---
+        function toggleAutoPlay() {
+            if (gameState.isGameOver) {
+                initGame();
+            }
+
+            if (autoPlayInterval) {
+                // 停止
+                clearInterval(autoPlayInterval);
+                autoPlayInterval = null;
+            } else {
+                // 開始
+                autoPlayInterval = setInterval(() => {
+                    if (gameState.isGameOver) {
+                        clearInterval(autoPlayInterval);
+                        autoPlayInterval = null;
+                        updateAutoPlayButtonUI();
+                        return;
+                    }
+                    simulatePitch();
+                }, autoPlaySpeed);
+            }
+            updateAutoPlayButtonUI();
+        }
+
+        function updateAutoPlayButtonUI() {
+            const btnLabel = document.getElementById('auto-play-text');
+            if (autoPlayInterval) {
+                btnAutoPlay.className = "bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition ring-2 ring-blue-400";
+                btnLabel.innerText = "自動進行: ON";
+            } else {
+                btnAutoPlay.className = "bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition";
+                btnLabel.innerText = "自動進行: OFF";
+            }
+        }
+
+        // --- イベントリスナー ---
+        btnSinglePitch.addEventListener('click', () => {
+            simulatePitch();
+        });
+
+        btnAutoPlay.addEventListener('click', () => {
+            toggleAutoPlay();
+        });
+
+        btnReset.addEventListener('click', () => {
+            if(confirm("試合を最初からやり直しますか？")) {
+                initGame();
+            }
+        });
+
+        btnClearLog.addEventListener('click', () => {
+            logContainer.innerHTML = `
+                <div class="bg-slate-900/50 p-3 rounded-lg text-slate-400 italic text-center">
+                    履歴がクリアされました
+                </div>
+            `;
+        });
+
+        // ボイストグル
+        btnVoiceToggle.addEventListener('click', () => {
+            voiceEnabled = !voiceEnabled;
+            const icon = document.getElementById('voice-icon');
+            const txt = document.getElementById('voice-text');
+            if (voiceEnabled) {
+                icon.className = "w-4 h-4 text-emerald-400";
+                txt.innerText = "実況音声: ON";
+                speakLive("音声実況を有効にしました。");
+            } else {
+                icon.className = "w-4 h-4 text-slate-400";
+                txt.innerText = "実況音声: OFF";
+                if(synth) synth.cancel();
+            }
+        });
+
+        // サウンドトグル
+        btnSoundToggle.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            const txt = document.getElementById('sound-text');
+            if (soundEnabled) {
+                icon.className = "w-4 h-4 text-emerald-400";
+                txt.innerText = "効果音: ON";
+                playSound('strike');
+            } else {
+                icon.className = "w-4 h-4 text-slate-400";
+                txt.innerText = "効果音: OFF";
+            }
+        });
+
+        // アプリケーションロード時に起動
+        window.onload = function() {
+            lucide.createIcons();
+            initGame();
+        }
+    </script>
+</body>
+</html>
